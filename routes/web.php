@@ -39,6 +39,7 @@ use App\Http\Controllers\Superadmin\PersetujuanDataController;
 use App\Http\Controllers\Superadmin\LogAktivitasController;
 use App\Http\Controllers\Superadmin\ProfilSayaController;
 use App\Http\Controllers\Superadmin\KeamananAkunController;
+use App\Http\Controllers\Superadmin\Konfigurasi2FAController;
 use App\Http\Controllers\Superadmin\DokumentasiApiController;
 use App\Http\Controllers\Superadmin\KunciApiController;
 use App\Http\Controllers\Superadmin\BackupRestoreController;

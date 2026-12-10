@@ -83,6 +83,15 @@ class HandleInertiaRequests extends Middleware
             }
         });
 
+        $daftarMultiAkun = [];
+        if ($user) {
+            try {
+                $daftarMultiAkun = \App\Services\LayananSesiPerangkat::dapatkanDaftarAkunPerangkat($request);
+            } catch (\Throwable $e) {
+                $daftarMultiAkun = [];
+            }
+        }
+
         return [
             ...parent::share($request),
             // Kanal push notification real-time untuk sesi browser ini
@@ -120,6 +129,8 @@ class HandleInertiaRequests extends Middleware
                     // false = sudah submit atau user adalah admin/superadmin
                     'biodata_belum_lengkap' => $this->periksaBiodataBelumLengkap($user),
                 ] : null,
+                'multi_akun' => $daftarMultiAkun,
+                'maks_multi_akun' => \App\Services\LayananSesiPerangkat::MAKS_MULTI_AKUN,
             ],
             'settings' => $settings,
             'flash'    => [
