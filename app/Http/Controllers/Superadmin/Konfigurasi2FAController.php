@@ -35,6 +35,7 @@ class Konfigurasi2FAController extends Controller
                 'nama_lengkap',
                 'email',
                 'nip_nis',
+                'foto_identitas',
                 'google_avatar',
                 'is_active',
                 'two_factor_confirmed_at',

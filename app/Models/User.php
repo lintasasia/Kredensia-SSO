@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * Model Pengguna (User) Terpusat SSO Sekolah.
+ *
+ * @package App\Models
+ */
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, HasUuids;
@@ -22,6 +27,7 @@ class User extends Authenticatable
         'email',
         'password',
         'jk',
+        'agama',
         'tgl_lahir',
         'nik',
         'nip_nis',
@@ -33,6 +39,9 @@ class User extends Authenticatable
         'google_avatar',
         'is_active',
         'claimed_at',
+        'foto_identitas',
+        'biodata_dilengkapi_pada',
+        'kelas_id',
         'two_factor_secret',
         'two_factor_recovery_codes',
         'two_factor_confirmed_at',
@@ -57,29 +66,29 @@ class User extends Authenticatable
         'two_factor_recovery_codes',
         'two_factor_email_code',
         'two_factor_wa_code',
-        'two_factor_prompt_challenge',
     ];
 
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
-            'is_active' => 'boolean',
-            'tgl_lahir' => 'date',
-            'claimed_at' => 'datetime',
-            'two_factor_secret' => 'encrypted',
-            'two_factor_recovery_codes' => 'encrypted:array',
-            'two_factor_confirmed_at' => 'datetime',
-            'two_factor_email_expires_at' => 'datetime',
-            'two_factor_wa_expires_at' => 'datetime',
-            'two_factor_methods' => 'array',
-            'two_factor_passkeys' => 'array',
-            'two_factor_prompt_challenge' => 'array',
+            'password'                     => 'hashed',
+            'is_active'                    => 'boolean',
+            'tgl_lahir'                    => 'date',
+            'claimed_at'                   => 'datetime',
+            'biodata_dilengkapi_pada'      => 'datetime',
+            'two_factor_confirmed_at'      => 'datetime',
+            'two_factor_email_expires_at'  => 'datetime',
+            'two_factor_wa_expires_at'     => 'datetime',
+            'two_factor_secret'            => 'encrypted',
+            'two_factor_recovery_codes'    => 'encrypted:array',
+            'two_factor_methods'           => 'array',
+            'two_factor_passkeys'          => 'array',
+            'two_factor_prompt_challenge'  => 'array',
         ];
     }
 
     /**
-     * Periksa apakah pengguna telah mengaktifkan 2FA / MFA.
+     * Cek apakah pengguna telah aktif mengonfigurasi 2FA / MFA.
      */
     public function hasEnabledTwoFactor(): bool
     {
@@ -87,7 +96,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Dapatkan daftar kode metode MFA yang sedang aktif pada akun pengguna ini.
+     * Dapatkan daftar metode MFA yang diaktifkan oleh pengguna ini.
      *
      * @return array<int, string>
      */
@@ -95,51 +104,52 @@ class User extends Authenticatable
     {
         $methods = is_array($this->two_factor_methods) ? $this->two_factor_methods : [];
 
-        if ($this->hasEnabledTwoFactor()) {
-            if (!empty($this->two_factor_type) && !in_array($this->two_factor_type, $methods, true)) {
-                $methods[] = $this->two_factor_type;
-            }
-            if (!empty($this->two_factor_secret) && !in_array('totp', $methods, true)) {
+        if ($this->hasEnabledTwoFactor() && empty($methods)) {
+            $methods[] = $this->two_factor_type ?: 'totp';
+        }
+
+        if (!empty($this->two_factor_secret) && $this->hasEnabledTwoFactor() && !in_array('totp', $methods, true)) {
+            if (($this->two_factor_type ?? 'totp') === 'totp') {
                 $methods[] = 'totp';
-            }
-            if (!empty($this->two_factor_recovery_codes) && !in_array('backup_codes', $methods, true)) {
-                $methods[] = 'backup_codes';
             }
         }
 
-        if (!empty($this->two_factor_passkeys) && is_array($this->two_factor_passkeys)) {
-            foreach ($this->two_factor_passkeys as $pk) {
-                $jenis = $pk['jenis'] ?? 'passkey';
-                if (!in_array($jenis, $methods, true)) {
-                    $methods[] = $jenis;
-                }
+        $passkeys = is_array($this->two_factor_passkeys) ? $this->two_factor_passkeys : [];
+        foreach ($passkeys as $pk) {
+            $jenis = $pk['jenis'] ?? 'passkey';
+            if (!in_array($jenis, $methods, true)) {
+                $methods[] = $jenis;
             }
+        }
+
+        if (!empty($this->two_factor_recovery_codes) && !in_array('backup_codes', $methods, true)) {
+            $methods[] = 'backup_codes';
         }
 
         return array_values(array_unique($methods));
     }
 
     /**
-     * Dapatkan metode utama (default) saat tantangan login 2FA muncul.
+     * Cek apakah user sudah pernah submit form biodata wajib.
+     * Berlaku terlepas dari status persetujuan admin.
      */
-    public function metodeMfaUtama(array $allowedBySystem = []): string
+    public function biodataSudahDilengkapi(): bool
     {
-        $aktif = $this->daftarMetodeMfaAktif();
-        if (!empty($allowedBySystem)) {
-            $aktif = array_values(array_intersect($aktif, $allowedBySystem));
-        }
+        return !is_null($this->biodata_dilengkapi_pada);
+    }
 
-        if (!empty($this->two_factor_type) && in_array($this->two_factor_type, $aktif, true)) {
-            return $this->two_factor_type;
-        }
-
-        foreach (['google_prompt', 'passkey', 'security_key', 'totp', 'whatsapp', 'email', 'backup_codes'] as $prioritas) {
-            if (in_array($prioritas, $aktif, true)) {
-                return $prioritas;
-            }
-        }
-
-        return $this->two_factor_type ?: 'totp';
+    /**
+     * Cek apakah semua field biodata wajib sudah terisi di database.
+     */
+    public function biodataLengkap(): bool
+    {
+        return !empty($this->nama_lengkap)
+            && !empty($this->jk)
+            && !is_null($this->tgl_lahir)
+            && !empty($this->nik)
+            && !empty($this->nip_nis)
+            && !empty($this->no_telp)
+            && !empty($this->alamat);
     }
 
     /**
@@ -172,15 +182,41 @@ class User extends Authenticatable
     }
 
     /**
-     * Dapatkan URL avatar pengguna. Jika google_avatar bernilai null, gunakan Gravatar.
+     * Dapatkan URL avatar pengguna. Jika foto_identitas ada, gunakan foto verifikasi wajah.
+     * Jika google_avatar bernilai null, gunakan Gravatar.
      */
     public function getAvatarUrlAttribute(): string
     {
+        if (!empty($this->foto_identitas)) {
+            return str_starts_with($this->foto_identitas, 'http')
+                ? $this->foto_identitas
+                : \Illuminate\Support\Facades\Storage::url($this->foto_identitas);
+        }
+
         if (!empty($this->google_avatar)) {
             return $this->google_avatar;
         }
 
-        $hash = md5(strtolower(trim($this->email ?? '')));
-        return "https://www.gravatar.com/avatar/{$hash}?d=identicon";
+        $email = strtolower(trim($this->email ?? ''));
+        $hash = !empty($email) ? md5($email) : md5($this->id ?? 'user');
+
+        return "https://www.gravatar.com/avatar/{$hash}?s=256&d=identicon";
+    }
+
+    /**
+     * Relasi ke Kelas jika pengguna ini bertindak sebagai Wali Kelas.
+     */
+    public function kelasWali()
+    {
+        return $this->hasOne(Kelas::class, 'wali_kelas_id');
+    }
+
+    /**
+     * Relasi ke Kelas tempat pengguna ini terdaftar sebagai siswa.
+     */
+    public function kelas()
+    {
+        return $this->belongsTo(Kelas::class, 'kelas_id');
     }
 }
+

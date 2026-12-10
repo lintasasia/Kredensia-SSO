@@ -8,13 +8,8 @@
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     
-    <!-- Google Fonts Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Material Symbols Icons -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <!-- Asset Lokal (Vite: Font & Material Symbols Icons) -->
+    @vite(['resources/js/app.jsx'])
     
     <style>
         body {
@@ -132,13 +127,13 @@
                     <div class="p-3 bg-slate-950/70 border border-slate-800 rounded-xl space-y-1">
                         <span class="text-[#0F91FC] font-bold block">[ 1. Akun Super Admin ]</span>
                         <div>Email: <span class="text-white select-all">superadmin@faishalnafi.com</span></div>
-                        <div>Sandi: <span class="text-white select-all">superadmin</span></div>
+                        <div>Sandi: <span class="text-white select-all">@Password123</span></div>
                     </div>
                     
                     <div class="p-3 bg-slate-950/70 border border-slate-800 rounded-xl space-y-1">
                         <span class="text-emerald-400 font-bold block">[ 2. Akun Admin ]</span>
                         <div>Email: <span class="text-white select-all">admin@faishalnafi.com</span></div>
-                        <div>Sandi: <span class="text-white select-all">admin</span></div>
+                        <div>Sandi: <span class="text-white select-all">@Password123</span></div>
                     </div>
                 </div>
             </div>

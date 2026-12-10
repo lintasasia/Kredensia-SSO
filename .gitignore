@@ -4,7 +4,6 @@
 /bootstrap/sse.php
 /vendor
 /node_modules
-/public/build
 /public/storage
 
 ###############################################################################
@@ -77,3 +76,18 @@ Homestead.yaml
 # PACKAGE BINARY (tidak perlu di-commit)
 ###############################################################################
 composer.phar
+
+###############################################################################
+# FILE SEMENTARA / TESTING LOKAL
+###############################################################################
+/scratch
+/testing.md
+*.dump
+
+**/caddy
+frankenphp
+frankenphp-worker.php
+/sso.zip
+*.zip
+
+/public/.well-known

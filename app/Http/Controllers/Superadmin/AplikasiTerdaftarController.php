@@ -27,14 +27,7 @@ class AplikasiTerdaftarController extends Controller
     {
         $daftarAplikasi = RegisteredApp::with('roles')
             ->orderBy('sort_order', 'asc')
-            ->get()
-            ->map(function ($app) {
-                // Sembunyikan api_key asli dari pengiriman data umum demi keamanan jika terisi (Show Once)
-                if ($app->api_key) {
-                    $app->api_key = '••••••••••••••••••••••••••••••••••••••••';
-                }
-                return $app;
-            });
+            ->get();
 
         $daftarPeran = Role::all();
 
@@ -81,6 +74,8 @@ class AplikasiTerdaftarController extends Controller
             $logoUrl = Storage::url($path);
         }
 
+        $logoUrl = $logoUrl ?: 'https://support.nafii.my.id/icon/domains.png';
+
         // Generate Client Secret jika login_callback_url diisi
         $clientSecret = null;
         if ($request->filled('login_callback_url')) {
@@ -110,8 +105,8 @@ class AplikasiTerdaftarController extends Controller
         $app = DB::transaction(function () use ($appData, $request) {
             $app = RegisteredApp::create($appData);
 
-            if (!$request->is_global_visibility && $request->has('selected_roles')) {
-                $app->roles()->sync($request->selected_roles);
+            if (!$request->is_global_visibility) {
+                $app->roles()->sync($request->input('selected_roles', []));
             }
 
             return $app;
@@ -120,7 +115,7 @@ class AplikasiTerdaftarController extends Controller
         Cache::forget('superadmin:statistik');
         \App\Services\LayananLogAktivitas::catat('Mendaftarkan aplikasi baru: ' . $app->nama_aplikasi);
 
-        return redirect()->route('superadmin.aplikasi.indeks')
+        return redirect()->route($this->dapatkanRuteIndeks())
             ->with('success', 'Aplikasi berhasil ditambahkan.')
             ->with('api_key_baru', $clientSecret);
     }
@@ -182,74 +177,36 @@ class AplikasiTerdaftarController extends Controller
             'is_active' => $request->is_active,
         ];
 
-        // LOGIKA PERUBAHAN CALLBACK & GENERATE CLIENT ID / SECRET:
-        if (empty($newCallback)) {
-            // Jika dikosongkan, hapus api_key (client secret)
-            $updateData['api_key'] = null;
-
-            // Transaksi ACID: update data aplikasi dan hapus semua relasi peran secara atomik
-            DB::transaction(function () use ($app, $updateData) {
-                $app->update($updateData);
-                // Hapus semua relasi peran karena api_key dikosongkan
-                $app->roles()->detach();
-            });
-
-            \App\Services\LayananLogAktivitas::catat('Memperbarui data aplikasi: ' . $app->nama_aplikasi . ' (dikosongkan URL Callback & Secret)');
-        } else {
-            // Jika callback diisi:
-            // Cek apakah callback lama kosong, atau berbeda dengan callback baru
-            if (empty($oldCallback) || $oldCallback !== $newCallback) {
-                // Generate client id baru (UUID) dan secret key baru (64 char)
-                $newUuid = (string) Str::uuid();
-                $newSecret = Str::random(64);
-
-                // Transaksi ACID: Detach roles, ganti primary key, dan re-attach roles dalam satu unit atomik.
-                // Jika salah satu langkah gagal, seluruh operasi akan di-rollback.
-                $roles = $app->roles->pluck('id')->toArray();
-
-                DB::transaction(function () use ($id, $newUuid, $newSecret, $updateData, $roles, $app) {
-                    // Detach terlebih dahulu untuk menghindari FK constraint violation
-                    $app->roles()->detach();
-
-                    DB::table('registered_apps')
-                        ->where('id', $id)
-                        ->update(array_merge($updateData, [
-                            'id'      => $newUuid,
-                            'api_key' => $newSecret,
-                        ]));
-
-                    // Re-attach roles ke ID baru
-                    $newApp = RegisteredApp::findOrFail($newUuid);
-                    if (!empty($roles)) {
-                        $newApp->roles()->sync($roles);
-                    }
-                });
-
-                Cache::forget('superadmin:statistik');
-                \App\Services\LayananLogAktivitas::catat('Memperbarui data aplikasi: ' . $updateData['nama_aplikasi'] . ' (URL Callback berubah, Client ID & Secret baru dibuat)');
-                
-                return redirect()->route('superadmin.aplikasi.indeks')
-                    ->with('success', 'Data aplikasi diperbarui, Client ID & Secret baru berhasil dibuat.')
-                    ->with('api_key_baru', $newSecret);
-
+        // Logika penanganan relasi Peran (RBAC Visibility)
+        $simpanPeran = function ($aplikasiInstance) use ($request) {
+            if ($request->is_global_visibility) {
+                $aplikasiInstance->roles()->detach();
             } else {
-                // Callback tidak berubah: cukup update data tanpa mengganti primary key
-                DB::transaction(function () use ($app, $updateData, $request) {
-                    $app->update($updateData);
-
-                    if ($request->is_global_visibility) {
-                        $app->roles()->detach();
-                    } elseif ($request->has('selected_roles')) {
-                        $app->roles()->sync($request->selected_roles);
-                    }
-                });
+                $peranDipilih = $request->input('selected_roles', []);
+                $aplikasiInstance->roles()->sync($peranDipilih);
             }
+        };
+
+        // LOGIKA PERUBAHAN CALLBACK & CLIENT SECRET:
+        if (!empty($newCallback)) {
+            // Jika callback diisi tetapi api_key sebelumnya kosong, buat api_key baru
+            if (empty($app->api_key)) {
+                $updateData['api_key'] = Str::random(64);
+            }
+        } else {
+            // Jika callback dikosongkan, hapus api_key
+            $updateData['api_key'] = null;
         }
+
+        DB::transaction(function () use ($app, $updateData, $simpanPeran) {
+            $app->update($updateData);
+            $simpanPeran($app);
+        });
 
         Cache::forget('superadmin:statistik');
         \App\Services\LayananLogAktivitas::catat('Memperbarui data aplikasi: ' . $app->nama_aplikasi);
 
-        return redirect()->route('superadmin.aplikasi.indeks')->with('success', 'Data aplikasi berhasil diperbarui.');
+        return redirect()->route($this->dapatkanRuteIndeks())->with('success', 'Data aplikasi berhasil diperbarui.');
     }
 
     /**
@@ -276,7 +233,7 @@ class AplikasiTerdaftarController extends Controller
         Cache::forget('superadmin:statistik');
         \App\Services\LayananLogAktivitas::catat('Menghapus aplikasi: ' . $app->nama_aplikasi);
 
-        return redirect()->route('superadmin.aplikasi.indeks')->with('success', 'Aplikasi berhasil dihapus.');
+        return redirect()->route($this->dapatkanRuteIndeks())->with('success', 'Aplikasi berhasil dihapus.');
     }
 
     /**
@@ -287,7 +244,7 @@ class AplikasiTerdaftarController extends Controller
         $app = RegisteredApp::findOrFail($id);
 
         if (empty($app->login_callback_url)) {
-            return redirect()->route('superadmin.aplikasi.indeks')
+            return redirect()->route($this->dapatkanRuteIndeks())
                 ->with('error', 'Gagal: Aplikasi non-SSO (tidak ada URL callback) tidak membutuhkan Client Secret.');
         }
 
@@ -301,7 +258,7 @@ class AplikasiTerdaftarController extends Controller
 
         \App\Services\LayananLogAktivitas::catat('Meregenerasi Client Secret aplikasi: ' . $app->nama_aplikasi);
 
-        return redirect()->route('superadmin.aplikasi.indeks')
+        return redirect()->route($this->dapatkanRuteIndeks())
             ->with('success', 'Client Secret berhasil digenerate ulang.')
             ->with('api_key_baru', $clientSecretBaru);
     }
@@ -351,5 +308,14 @@ class AplikasiTerdaftarController extends Controller
         @unlink($tempPath);
 
         return $fileName;
+    }
+
+    /**
+     * Dapatkan nama rute indeks aplikasi berdasarkan prefix request.
+     */
+    private function dapatkanRuteIndeks(): string
+    {
+        $prefix = request()->is('admin/*') ? 'admin' : 'superadmin';
+        return "{$prefix}.aplikasi.indeks";
     }
 }

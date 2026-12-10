@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import TataLetakUtama from '@/Layouts/TataLetakUtama';
 import InputError from '@/Components/InputError';
+import Swal from 'sweetalert2';
 
 export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
+
     const [modalBuka, setModalBuka] = useState(false);
     const [editMode, setEditMode] = useState(false);
     const [selectedAppId, setSelectedAppId] = useState(null);
@@ -158,8 +160,20 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
         }
     };
 
-    const tanganiHapus = (id, nama) => {
-        if (confirm(`Apakah Anda yakin ingin menghapus aplikasi "${nama}"?`)) {
+    const tanganiHapus = async (id, nama) => {
+        const res = await Swal.fire({
+            title: 'Hapus Aplikasi?',
+            html: `Apakah Anda yakin ingin menghapus aplikasi <strong>"${nama}"</strong>?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '🗑️ Ya, Hapus',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#6b7280',
+            customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-5 py-2.5' }
+        });
+
+        if (res.isConfirmed) {
             router.delete(route('superadmin.aplikasi.hapus', id));
         }
     };
@@ -203,12 +217,24 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
 
     const validateAndSetFile = (file) => {
         if (!file.type.startsWith('image/')) {
-            alert('File harus berupa berkas gambar (PNG, JPG, JPEG, GIF, SVG, WebP).');
+            Swal.fire({
+                title: 'Format File Salah',
+                text: 'File harus berupa berkas gambar (PNG, JPG, JPEG, GIF, SVG, WebP).',
+                icon: 'warning',
+                confirmButtonColor: '#0F91FC',
+                customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5' }
+            });
             return;
         }
 
         if (file.size > 10 * 1024 * 1024) {
-            alert('File terlalu besar! Ukuran maksimum adalah 10MB (akan otomatis dikompresi ke 5MB oleh server).');
+            Swal.fire({
+                title: 'Ukuran File Terlalu Besar',
+                text: 'Ukuran maksimum adalah 10MB (akan otomatis dikompresi ke 5MB oleh server).',
+                icon: 'warning',
+                confirmButtonColor: '#0F91FC',
+                customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5' }
+            });
             return;
         }
 
@@ -273,9 +299,9 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                             </button>
                         </div>
 
-                        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-md rounded-3xl p-6 border border-slate-100 dark:border-slate-700/50 shadow-sm">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm whitespace-nowrap">
+                        <div className="bg-white dark:bg-slate-800/80 backdrop-blur-md rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-100 dark:border-slate-700/50 shadow-sm overflow-hidden">
+                            <div className="overflow-x-auto rounded-2xl scrollbar-minimalis touch-pan-x">
+                                <table className="w-full min-w-[780px] text-left text-sm whitespace-nowrap">
                                     <thead className="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-50 dark:bg-slate-900/50 rounded-xl">
                                         <tr>
                                             <th className="px-4 py-3.5 rounded-l-xl font-bold">Aplikasi</th>
@@ -292,10 +318,11 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                                                 <tr key={index} className="border-b border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                                     <td className="px-4 py-4 font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-3">
                                                         <div 
-                                                            className="w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm overflow-hidden shrink-0"
+                                                            className="w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm overflow-hidden shrink-0 transition-all duration-300"
                                                             style={{
-                                                                backgroundColor: hexKeRgba(aplikasi.warna_icon, 0.1),
-                                                                borderColor: hexKeRgba(aplikasi.warna_icon, 0.25),
+                                                                backgroundColor: hexKeRgba(aplikasi.warna_icon, 0.16),
+                                                                borderColor: hexKeRgba(aplikasi.warna_icon, 0.35),
+                                                                boxShadow: `0 3px 10px -1px ${hexKeRgba(aplikasi.warna_icon, 0.22)}`,
                                                             }}
                                                         >
                                                             {aplikasi.logo_url ? (
@@ -379,10 +406,11 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                                 <div key={index} className={`bg-white dark:bg-slate-800/80 backdrop-blur-md rounded-3xl p-6 border border-slate-100 dark:border-slate-700/50 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition-transform duration-300 group ${!aplikasi.is_active ? 'opacity-50' : ''}`}>
                                     <div className="flex items-center gap-4 mb-6">
                                         <div 
-                                             className="w-14 h-14 rounded-2xl border flex items-center justify-center shadow-inner overflow-hidden shrink-0"
+                                             className="w-14 h-14 rounded-2xl border flex items-center justify-center shadow-inner overflow-hidden shrink-0 transition-all duration-300"
                                              style={{
-                                                 backgroundColor: hexKeRgba(aplikasi.warna_icon, 0.1),
-                                                 borderColor: hexKeRgba(aplikasi.warna_icon, 0.25),
+                                                 backgroundColor: hexKeRgba(aplikasi.warna_icon, 0.16),
+                                                 borderColor: hexKeRgba(aplikasi.warna_icon, 0.35),
+                                                 boxShadow: `0 4px 14px -2px ${hexKeRgba(aplikasi.warna_icon, 0.22)}`,
                                              }}
                                          >
                                             {aplikasi.logo_url ? (
@@ -407,7 +435,7 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                                         </div>
                                     </div>
                                     <a 
-                                        href={aplikasi.portal_url}
+                                        href={aplikasi.login_callback_url ? route('login', { client_id: aplikasi.id }) : aplikasi.portal_url}
                                         target={aplikasi.open_in_new_tab ? "_blank" : "_self"}
                                         rel="noopener noreferrer"
                                         className="w-full bg-slate-50 dark:bg-slate-900 group-hover:bg-[#0F91FC] text-slate-700 dark:text-slate-200 group-hover:text-white font-bold py-3.5 px-4 rounded-2xl transition-all duration-300 text-center text-xs uppercase tracking-wider flex items-center justify-center gap-2"
@@ -636,7 +664,7 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">
-                                        URL Callback (Redirect URI) <span className="text-red-500">*</span>
+                                        URL Callback (Redirect URI) <span className="text-xs text-slate-400 font-medium">(opsional)</span>
                                     </label>
                                     <input 
                                         type="url"
@@ -644,9 +672,8 @@ export default function IndeksAplikasi({ daftarAplikasi, daftarPeran }) {
                                         placeholder="https://app.example.com/sso/callback"
                                         value={data.login_callback_url}
                                         onChange={e => setData('login_callback_url', e.target.value)}
-                                        required
                                     />
-                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Tujuan pengalihan SSO untuk mengirimkan token JWT.</span>
+                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">Tujuan pengalihan SSO untuk mengirimkan token JWT. Kosongkan jika bukan aplikasi SSO.</span>
                                     <InputError message={errors.login_callback_url} className="mt-1" />
                                 </div>
                             </div>

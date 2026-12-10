@@ -38,7 +38,7 @@ class ManajemenAplikasiController extends Controller
             'icon_material' => ['nullable', 'string', 'max:100'],
             'warna_icon' => ['nullable', 'string', 'regex:/^#[a-fA-F0-9]{6}$/'],
             'portal_url' => ['required', 'string', 'url', 'max:500'],
-            'login_callback_url' => ['required', 'string', 'url', 'max:500'],
+            'login_callback_url' => ['nullable', 'string', 'url', 'max:500'],
             'open_in_new_tab' => ['required', 'boolean'],
             'is_global_visibility' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'unique:registered_apps,sort_order'],
@@ -57,6 +57,8 @@ class ManajemenAplikasiController extends Controller
             $path = $this->kompresLogo($request->file('logo_file'));
             $logoUrl = Storage::url($path);
         }
+
+        $logoUrl = $logoUrl ?: 'https://support.nafii.my.id/icon/domains.png';
 
         $app = RegisteredApp::create([
             'nama_aplikasi' => $request->nama_aplikasi,
@@ -79,6 +81,8 @@ class ManajemenAplikasiController extends Controller
 
         Cache::forget('superadmin:statistik');
 
+        \App\Services\LayananLogAktivitas::catat('Mendaftarkan aplikasi terdaftar baru: ' . $app->nama_aplikasi);
+
         return redirect()->back()->with('success', 'Aplikasi berhasil ditambahkan.');
     }
 
@@ -94,7 +98,7 @@ class ManajemenAplikasiController extends Controller
             'icon_material' => ['nullable', 'string', 'max:100'],
             'warna_icon' => ['nullable', 'string', 'regex:/^#[a-fA-F0-9]{6}$/'],
             'portal_url' => ['required', 'string', 'url', 'max:500'],
-            'login_callback_url' => ['required', 'string', 'url', 'max:500'],
+            'login_callback_url' => ['nullable', 'string', 'url', 'max:500'],
             'open_in_new_tab' => ['required', 'boolean'],
             'is_global_visibility' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', Rule::unique('registered_apps', 'sort_order')->ignore($id)],
@@ -136,9 +140,11 @@ class ManajemenAplikasiController extends Controller
 
         if ($request->is_global_visibility) {
             $app->roles()->detach();
-        } else if ($request->has('selected_roles')) {
-            $app->roles()->sync($request->selected_roles);
+        } else {
+            $app->roles()->sync($request->input('selected_roles', []));
         }
+
+        \App\Services\LayananLogAktivitas::catat('Memperbarui data aplikasi terdaftar: ' . $app->nama_aplikasi);
 
         return redirect()->back()->with('success', 'Data aplikasi berhasil diperbarui.');
     }
@@ -146,6 +152,7 @@ class ManajemenAplikasiController extends Controller
     public function hapus(string $id)
     {
         $app = RegisteredApp::findOrFail($id);
+        $namaApp = $app->nama_aplikasi;
 
         if ($app->logo_url && str_contains($app->logo_url, '/storage/logos/')) {
             $oldPath = 'logos/' . basename($app->logo_url);
@@ -155,6 +162,8 @@ class ManajemenAplikasiController extends Controller
         $app->delete();
 
         Cache::forget('superadmin:statistik');
+
+        \App\Services\LayananLogAktivitas::catat('Menghapus aplikasi terdaftar: ' . $namaApp);
 
         return redirect()->back()->with('success', 'Aplikasi berhasil dihapus.');
     }

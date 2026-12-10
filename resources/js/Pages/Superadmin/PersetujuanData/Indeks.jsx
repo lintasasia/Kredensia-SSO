@@ -1,22 +1,68 @@
 import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import TataLetakUtama from '@/Layouts/TataLetakUtama';
+import Swal from 'sweetalert2';
 
 export default function PersetujuanData({ daftarKoreksi = [] }) {
     const isAdmin = route().current().startsWith('admin.');
     const basePrefix = isAdmin ? 'admin.' : 'superadmin.';
 
-    const setujuiKoreksi = (id, nama) => {
-        if (confirm(`Apakah Anda yakin ingin menyetujui pengajuan perbaikan data dari "${nama}"? Profil pengguna asli akan langsung diperbarui.`)) {
+    const setujuiKoreksi = async (id, nama) => {
+        const res = await Swal.fire({
+            title: 'Setujui Pengajuan Data?',
+            html: `Apakah Anda yakin ingin menyetujui pengajuan perbaikan data dari <strong>"${nama}"</strong>?<br/><span style="font-size:0.85rem;color:#10b981;margin-top:6px;display:block;">Profil pengguna asli akan langsung diperbarui.</span>`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: '✅ Ya, Setujui',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#10b981',
+            cancelButtonColor: '#6b7280',
+            customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-5 py-2.5' }
+        });
+
+        if (res.isConfirmed) {
             router.post(route(`${basePrefix}persetujuan.setujui`, id), {}, {
                 preserveScroll: true
             });
         }
     };
 
-    const tolakKoreksi = (id, nama) => {
-        if (confirm(`Apakah Anda yakin ingin menolak pengajuan perbaikan data dari "${nama}"?`)) {
+    const tolakKoreksi = async (id, nama) => {
+        const res = await Swal.fire({
+            title: 'Tolak Pengajuan Data?',
+            html: `Apakah Anda yakin ingin menolak pengajuan perbaikan data dari <strong>"${nama}"</strong>?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '❌ Ya, Tolak',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#6b7280',
+            customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-5 py-2.5' }
+        });
+
+        if (res.isConfirmed) {
             router.post(route(`${basePrefix}persetujuan.tolak`, id), {}, {
+                preserveScroll: true
+            });
+        }
+    };
+
+    const setujuiSemuaKoreksi = async () => {
+        const total = daftarKoreksi.length;
+        const res = await Swal.fire({
+            title: 'Setujui Semua Pengajuan?',
+            html: `Apakah Anda yakin ingin menyetujui sekaligus <strong>${total} pengajuan</strong> perbaikan data?<br/><span style="font-size:0.85rem;color:#10b981;margin-top:6px;display:block;">Profil semua pengguna terkait akan langsung diperbarui secara bersamaan.</span>`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: '✅ Ya, Setujui Semua',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#10b981',
+            cancelButtonColor: '#6b7280',
+            customClass: { popup: 'rounded-3xl', confirmButton: 'rounded-xl font-bold px-5 py-2.5', cancelButton: 'rounded-xl font-bold px-5 py-2.5' }
+        });
+
+        if (res.isConfirmed) {
+            router.post(route(`${basePrefix}persetujuan.setujui-semua`), {}, {
                 preserveScroll: true
             });
         }
@@ -27,21 +73,36 @@ export default function PersetujuanData({ daftarKoreksi = [] }) {
             <Head title="Persetujuan Data - SSO Sekolah" />
             
             <div className="w-full max-w-6xl mx-auto space-y-6">
-                <div>
-                    <h2 className="text-2xl font-extrabold text-slate-800 dark:text-white">Validasi Pengajuan Data</h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm">Setujui atau tolak pengajuan perbaikan data identitas profil dari pengguna secara teliti.</p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 className="text-2xl font-extrabold text-slate-800 dark:text-white">Validasi Pengajuan Data</h2>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm">Setujui atau tolak pengajuan perbaikan data identitas profil dari pengguna secara teliti.</p>
+                    </div>
+
+                    <button
+                        onClick={setujuiSemuaKoreksi}
+                        disabled={!daftarKoreksi || daftarKoreksi.length === 0}
+                        className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl font-extrabold text-sm transition-all shrink-0 ${
+                            daftarKoreksi && daftarKoreksi.length > 0
+                                ? 'bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white shadow-lg shadow-emerald-500/20 cursor-pointer'
+                                : 'bg-slate-200 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-70'
+                        }`}
+                    >
+                        <span className="material-symbols-rounded text-lg">done_all</span>
+                        Setujui Semua {daftarKoreksi && daftarKoreksi.length > 0 ? `(${daftarKoreksi.length})` : ''}
+                    </button>
                 </div>
 
-                <div className="bg-white dark:bg-slate-800/80 backdrop-blur-md rounded-3xl p-6 border border-slate-100 dark:border-slate-700/50 shadow-sm overflow-hidden">
-                    <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-700/50">
-                        <table className="w-full text-left text-sm whitespace-nowrap table-fixed">
+                <div className="bg-white dark:bg-slate-800/80 backdrop-blur-md rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 border border-slate-100 dark:border-slate-700/50 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-700/50 scrollbar-minimalis touch-pan-x">
+                        <table className="w-full min-w-[780px] text-left text-sm whitespace-nowrap">
                             <thead className="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-700/50">
                                 <tr>
-                                    <th className="px-6 py-4 font-bold w-1/4">Nama Pengguna</th>
-                                    <th className="px-6 py-4 font-bold w-1/5">Kolom Data</th>
-                                    <th className="px-6 py-4 font-bold w-1/4">Nilai Lama</th>
-                                    <th className="px-6 py-4 font-bold w-1/4">Nilai Baru</th>
-                                    <th className="px-6 py-4 font-bold w-1/5 text-right">Aksi</th>
+                                    <th className="px-5 sm:px-6 py-4 font-bold min-w-[200px]">Nama Pengguna</th>
+                                    <th className="px-5 sm:px-6 py-4 font-bold min-w-[150px]">Kolom Data</th>
+                                    <th className="px-5 sm:px-6 py-4 font-bold min-w-[180px]">Nilai Lama</th>
+                                    <th className="px-5 sm:px-6 py-4 font-bold min-w-[180px]">Nilai Baru</th>
+                                    <th className="px-5 sm:px-6 py-4 font-bold min-w-[120px] text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">

@@ -32,13 +32,16 @@ class ProfileController extends Controller
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+            $request->user()->claimed_at = null;
         }
 
         $request->user()->save();
 
+        \App\Services\LayananLogAktivitas::catat('Memperbarui informasi profil mandiri');
+
         return Redirect::route('profile.edit');
     }
+
 
     /**
      * Delete the user's account.
@@ -50,6 +53,8 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        \App\Services\LayananLogAktivitas::catat('Menghapus akun pribadi secara mandiri', $user->email, $user->id);
 
         Auth::logout();
 
